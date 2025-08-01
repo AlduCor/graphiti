@@ -58,20 +58,34 @@ class Versions(TypedDict):
 
 
 def edge(context: dict[str, Any]) -> list[Message]:
+    # Import analytical framework for corruption-focused relationship extraction
+    try:
+        from rf_analytical_framework import AnalyticalFramework
+        framework_context = AnalyticalFramework.get_framework_context()
+    except ImportError:
+        framework_context = ""
+    
+    sys_prompt = f"""You are an expert fact extractor specialized in detecting corruption patterns, 
+shadow networks, and abuse of public office. You extract relationships that indicate potential 
+corruption or institutional capture.
+
+{framework_context}
+
+Your task is to extract factual relationships between entities that match the edge categories 
+defined in the analytical framework above. Focus on relationships that indicate corruption 
+risk patterns.
+
+1. Extracted fact triples should also be extracted with relevant date information.
+2. Treat the CURRENT TIME as the time the CURRENT MESSAGE was sent. All temporal information should be extracted relative to this time."""
+    
     return [
         Message(
             role='system',
-            content='You are an expert fact extractor that extracts fact triples from text. '
-            '1. Extracted fact triples should also be extracted with relevant date information.'
-            '2. Treat the CURRENT TIME as the time the CURRENT MESSAGE was sent. All temporal information should be extracted relative to this time.',
+            content=sys_prompt,
         ),
         Message(
             role='user',
             content=f"""
-<FACT TYPES>
-{context['edge_types']}
-</FACT TYPES>
-
 <PREVIOUS_MESSAGES>
 {json.dumps([ep for ep in context['previous_episodes']], indent=2)}
 </PREVIOUS_MESSAGES>
@@ -88,21 +102,47 @@ def edge(context: dict[str, Any]) -> list[Message]:
 {context['reference_time']}  # ISO 8601 (UTC); used to resolve relative time mentions
 </REFERENCE_TIME>
 
-# TASK
-Extract all factual relationships between the given ENTITIES based on the CURRENT MESSAGE.
-Only extract facts that:
-- involve two DISTINCT ENTITIES from the ENTITIES list,
-- are clearly stated or unambiguously implied in the CURRENT MESSAGE,
-    and can be represented as edges in a knowledge graph.
-- The FACT TYPES provide a list of the most important types of facts, make sure to extract facts of these types
-- The FACT TYPES are not an exhaustive list, extract all facts from the message even if they do not fit into one
-    of the FACT TYPES
-- The FACT TYPES each contain their fact_type_signature which represents the source and target entity types.
+<FACT TYPES>
+{context['edge_types']}
+</FACT TYPES>
 
-You may use information from the PREVIOUS MESSAGES only to disambiguate references or support continuity.
+# ANALYTICAL FRAMEWORK EXTRACTION TASK
 
+Extract all factual relationships between the given ENTITIES based on the CURRENT MESSAGE, 
+following the corruption analytical framework guidance provided in the system prompt.
+
+**FRAMEWORK-SPECIFIC RELATIONSHIP PRIORITIES:**
+
+**Shadow Network Indicators:**
+- Clandestine meetings, off-site meetings, co-travel patterns
+- Preferential access to confidential information or premises  
+- Use of intermediaries, fixers, or unofficial channels
+- Coordinated influence on institutional decisions
+- Exchange of cash, goods, or offshore payments
+
+**Abuse of Office Indicators:**  
+- Interference in appointments, dismissals, or disciplinary processes
+- Policy changes or operational interference outside mandate
+- Contract and financial influence without proper authority
+- Targeting political opponents or protecting allies
+- Evasion of oversight, audit interference, document destruction
+
+**EXTRACTION RULES:**
+1. Only extract facts involving two DISTINCT ENTITIES from the ENTITIES list
+2. Each relationship must match one of the edge categories from the analytical framework
+3. Use SCREAMING_SNAKE_CASE for relation_type (e.g., CLANDESTINE_RELATIONSHIPS, POLICY_AND_OPERATIONAL_INTERFERENCE)
+4. Populate the appropriate boolean fields in the relationship based on specific behaviors mentioned
+5. Include a motivation field explaining the textual evidence for the relationship
+6. Extract temporal information when mentioned (valid_at, invalid_at in ISO 8601 format)
 
 {context['custom_prompt']}
+
+**PRIORITIZATION:**
+- Relationships indicating shadow network formation (highest priority)
+- Relationships showing abuse of official powers  
+- Financial flows and transactional relationships
+- Appointment and staffing irregularities
+- Oversight evasion and accountability avoidance
 
 # EXTRACTION RULES
 

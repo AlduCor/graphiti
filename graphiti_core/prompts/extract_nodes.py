@@ -161,20 +161,47 @@ Guidelines:
 
 
 def extract_text(context: dict[str, Any]) -> list[Message]:
-    sys_prompt = """You are an AI assistant that extracts entity nodes from text. 
-    Your primary task is to extract and classify the speaker and other significant entities mentioned in the provided text."""
+    # Import analytical framework for corruption-focused extraction
+    try:
+        from rf_analytical_framework import AnalyticalFramework
+        framework_context = AnalyticalFramework.get_framework_context()
+    except ImportError:
+        framework_context = ""
+    
+    sys_prompt = f"""You are an AI assistant specialized in extracting entities from documents 
+with a focus on corruption, governance, and political networks. You are guided by a specific 
+analytical framework for detecting corruption indicators.
+
+{framework_context}
+
+Your primary task is to extract and classify entities mentioned in the provided text, 
+with special attention to the entity types and patterns defined in the framework above."""
 
     user_prompt = f"""
-<ENTITY TYPES>
-{context['entity_types']}
-</ENTITY TYPES>
-
 <TEXT>
 {context['episode_content']}
 </TEXT>
 
-Given the above text, extract entities from the TEXT that are explicitly or implicitly mentioned.
-For each entity extracted, also determine its entity type based on the provided ENTITY TYPES and their descriptions.
+<ENTITY TYPES>
+{context['entity_types']}
+</ENTITY TYPES>
+
+Based on the analytical framework provided in the system prompt, extract entities from the TEXT 
+that are explicitly or implicitly mentioned.
+
+**FRAMEWORK-SPECIFIC EXTRACTION PRIORITIES:**
+1. **People** - Focus on public officials, business leaders, intermediaries, and fixers
+2. **Organizations** - State institutions, private companies, shell companies, foundations  
+3. **Positions** - Public offices with specific appointment dates, levels, and mandates
+
+**CORRUPTION-FOCUSED GUIDELINES:**
+- Prioritize entities involved in shadow networks or abuse of office
+- Extract entities that appear in suspicious meetings, transactions, or appointments
+- Pay attention to entities mentioned in connection with tenders, contracts, or regulatory decisions
+- Include entities that facilitate access or act as intermediaries
+- Note entities mentioned in context of bypassing normal procedures
+
+For each entity extracted, determine its entity type based on the provided ENTITY TYPES and their descriptions.
 Indicate the classified entity type by providing its entity_type_id.
 
 {context['custom_prompt']}
